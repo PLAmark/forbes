@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c0f" />
+  <title>PLATINOV INDEX — рейтинг продавцов игровой валюты</title>
+  <link rel="preconnect" href="https://telegram.org" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero" id="top">
+      <div class="hero__bar">
+        <div class="brand">
+          <span class="brand__mark">P</span>
+          <span class="brand__text">PLATINOV INDEX</span>
+        </div>
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Переключить тему">◐</button>
+      </div>
+
+      <section class="hero__content">
+        <p class="eyebrow">FORBES-STYLE DIRECTORY / RU GTA MARKET</p>
+        <h1>Топ продавцов игровой валюты</h1>
+        <p class="lead">Строгий каталог публичных продавцов и магазинов по BLACK RUSSIA, GTA 5 RP, Majestic, Radmir, SAMP/CRMP и смежным проектам.</p>
+        <div class="hero__stats" id="heroStats"></div>
+      </section>
+    </header>
+
+    <main>
+      <section class="controls panel" aria-label="Фильтры рейтинга">
+        <div class="search-wrap">
+          <label for="searchInput">Поиск</label>
+          <input id="searchInput" type="search" placeholder="Имя, проект, площадка, описание…" autocomplete="off" />
+        </div>
+        <div class="chips" id="projectFilters" role="list" aria-label="Фильтр по проекту"></div>
+        <div class="sort-wrap">
+          <label for="sortSelect">Сортировка</label>
+          <select id="sortSelect">
+            <option value="score">По индексу</option>
+            <option value="reviews">По отзывам</option>
+            <option value="rating">По рейтингу</option>
+            <option value="price">По цене за 1КК</option>
+            <option value="name">По имени</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="method panel">
+        <div>
+          <p class="section-label">Методика</p>
+          <h2>Индекс вместо неподтверждённого “состояния”</h2>
+        </div>
+        <p>Рейтинг считает не реальное богатство продавца, а публичный <strong>Market Index</strong>: отзывы, рейтинг, возраст профиля, ширину проектов и ценовой фактор. Это безопаснее и честнее, потому что реальные доходы продавцов публично не подтверждены.</p>
+      </section>
+
+      <section class="rank-list" id="rankList" aria-live="polite"></section>
+
+      <section class="empty-state panel" id="emptyState" hidden>
+        <h2>Ничего не найдено</h2>
+        <p>Попробуй убрать часть фильтров или изменить запрос.</p>
+      </section>
+
+      <section class="sources panel">
+        <p class="section-label">Источники</p>
+        <h2>Публичные ссылки</h2>
+        <p>В карточках указаны источники, по которым заполнены публичные поля. Для расширения базы добавляй новых продавцов в <code>data.js</code>.</p>
+        <div class="source-grid" id="sourceGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <template id="sellerTemplate">
+    <article class="seller-card panel">
+      <div class="seller-card__rank"></div>
+      <div class="avatar" aria-hidden="true"></div>
+      <div class="seller-card__body">
+        <div class="seller-card__head">
+          <div>
+            <p class="seller-card__project"></p>
+            <h2 class="seller-card__name"></h2>
+          </div>
+          <div class="wealth-badge">
+            <span>Market Index</span>
+            <strong></strong>
+          </div>
+        </div>
+        <p class="seller-card__desc"></p>
+        <div class="seller-card__meta"></div>
+        <div class="seller-card__tags"></div>
+        <div class="seller-card__footer">
+          <a class="source-link" target="_blank" rel="noopener noreferrer">Источник</a>
+          <span class="confidence"></span>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
