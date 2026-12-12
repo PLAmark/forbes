@@ -1,5 +1,3 @@
-# RakBot Control web 1.3
+# RakBot web 1.4 / control 3.15.4
 
-Upload these public files to PLAmark/forbes only AFTER the Cloudflare tunnel is healthy and Check-Public.cmd returns CloudflareEncryptedApiVerified=true.
-
-API: rakbot-api.alexeyvatutin.com. Website: https://plamark.github.io/forbes/. The browser key and protocol public key are preserved. No backend, tunnel token or private credentials belong in this repository.
+Upload these public files to PLAmark/forbes after updating the backend and agents. Selected proxy is first; fallback is per game server with shared refusal memory and admission budget across all groups and nodes. No backend state, keys or agent configs belong in GitHub.
