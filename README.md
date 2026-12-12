@@ -1,7 +1,5 @@
-# RakBot Control
+# RakBot Control web 1.3
 
-Мобильная панель управления. Статические файлы для GitHub Pages.
+Upload these public files to PLAmark/forbes only AFTER the Cloudflare tunnel is healthy and Check-Public.cmd returns CloudflareEncryptedApiVerified=true.
 
-Управляющий узел работает на ПК. Вход — по ключу панели; ключ вводится в браузере и не хранится в репозитории. Данные API шифруются до отправки через туннель.
-
-Вход автоматически запоминается в текущем браузере. После обновления страницы и повторного открытия сайта ключ вводить не нужно. Кнопка «Выйти» удаляет сохранённый ключ. При временной недоступности ПК ключ сохраняется и подключение повторяется автоматически. Неверный или изменённый ключ запрашивается заново. В приватном режиме сохранение зависит от настроек браузера.
+API: rakbot-api.alexeyvatutin.com. Website: https://plamark.github.io/forbes/. The browser key and protocol public key are preserved. No backend, tunnel token or private credentials belong in this repository.
