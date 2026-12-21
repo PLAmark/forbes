@@ -61,7 +61,7 @@ function render(){
   const applied=bots.filter(b=>b.Active&&b.Revision===g.Revision).length,active=bots.filter(b=>b.Active).length;
   const card=el('article',undefined,'card group'),head=el('div',undefined,'node-head');head.append(el('h3',g.Name),el('span',!fresh?'Связь неизвестна':g.Running?'Запуск разрешён':active?'Останавливается':'Остановлена','badge'+(!fresh?' stale':'')));card.append(head,el('small',`${n?.Name||'VDS'} · старт: ${p?.Name||'прокси'} · ${g.Servers.length} серверов${g.Hospital?' · Больница':''}`));
   const summary=el('div',undefined,'summary');[[fresh?online:'—','онлайн'],[fresh?ready:'—','готовы'],[count(g.Sent),'отправок']].forEach(([a,b])=>{const x=el('div');x.append(el('strong',String(a)),el('small',b));summary.append(x)});card.append(summary,el('small',`Текст v${g.Revision} · применён: ${fresh?applied:'—'} / ${active} активных процессов`));
-  const foot=el('footer');foot.append(button('Изменить текст',()=>openGroup(g)),button('Чат',()=>openGameChat(g.Id)),button('Серверы',()=>{detailsGroup=g.Id;renderDetails();$('details').showModal()}),button(g.Running?'Остановить':'Запустить',async()=>{await api('group-run',{Id:g.Id,Running:!g.Running});await refresh()},g.Running?'':'primary'));if(settings?.GroupProxyEditSupported)foot.append(button('Прокси группы',()=>openGroupProxy(g)));card.append(foot);$('groups').append(card);
+  const foot=el('footer');foot.append(button('Изменить текст',()=>openGroup(g)),button('Чат',()=>openGameChat(g.Id)),button('Серверы',()=>{detailsGroup=g.Id;renderDetails();$('details').showModal()}),button(g.Running?'Остановить':'Запустить',async()=>{await api('group-run',{Id:g.Id,Running:!g.Running});await refresh()},g.Running?'':'primary'));if(settings?.GroupProxyEditSupported)foot.append(button('Прокси группы',()=>openGroupProxy(g)));if(settings?.GroupDeleteSupported)foot.append(button('Удалить группу',()=>openDeleteGroup(g),'danger'));card.append(foot);$('groups').append(card);
  }if(!data.Groups.length)$('groups').append(el('div','Добавь прокси и создай группу на подключённом VDS.','empty'));
  $('proxies').replaceChildren(table(['Прокси','SOCKS5','Лимит для всех VDS','В очереди',''],data.Proxies.map(p=>[p.Name,`${p.Host}:${p.Port}`,`${p.Used} / ${p.Limit} · 60 с + резерв 5 с`,String(p.Waiting),button('Настроить',()=>openProxy(p))])));if(detailsGroup)renderDetails();renderProxyBlocks();
 }
@@ -97,6 +97,23 @@ function openGroupProxy(g){
  edit('Прокси · '+g.Name,[label,el('small','Меняется начальный прокси для всех выбранных серверов этой группы. Аккаунты и текст группы сохраняются. Следующий запуск начнётся с первого выбранного сервера по порядку.')],async()=>{
   await api('group-proxy',{Id:g.Id,ProxyId:proxy.value});notice('Прокси группы сохранён. Можно запускать группу.');
  },'Заменить прокси группы');
+}
+function openDeleteGroup(g){
+ const current=data?.Groups.find(x=>x.Id===g.Id);if(!current)throw Error('Группа уже удалена. Обнови страницу.');
+ const node=data.Nodes.find(n=>n.Id===current.NodeId);
+ if(current.Running)throw Error('Сначала останови эту группу и дождись подтверждения агента.');
+ if(stale||!current.Fresh||!node?.Fresh)throw Error('Дождись связи агента и подтверждения остановки этой группы.');
+ if((current.Bots||[]).some(b=>b.Active))throw Error('Группа ещё останавливается. Дождись подтверждения агента.');
+ edit('Удалить группу «'+current.Name+'»?',[
+  el('p','Группа исчезнет из панели. Сохранённые аккаунты останутся на VDS, накопленная статистика сохранится. Созданная позже новая группа будет отдельной.'),
+  el('p','Другие группы продолжат работу. Удаление этой группы нельзя отменить в панели.')
+ ],async()=>{
+  await api('group-delete',{Id:current.Id});
+  if(detailsGroup===current.Id){$('details').close();detailsGroup=null;}
+  if($('game-chat').open&&$('chat-group').value===current.Id)$('game-chat').close();
+  if(typeof diagnosticGroup!=='undefined'&&diagnosticGroup===current.Id)$('diagnostics').close();
+  notice('Группа удалена. Аккаунты на VDS и статистика сохранены.');
+ },'Удалить группу');
 }
 function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('login-form').onsubmit=async e=>{e.preventDefault();await openSession($('admin-key').value.trim())};
