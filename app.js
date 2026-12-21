@@ -61,7 +61,7 @@ function render(){
   const applied=bots.filter(b=>b.Active&&b.Revision===g.Revision).length,active=bots.filter(b=>b.Active).length;
   const card=el('article',undefined,'card group'),head=el('div',undefined,'node-head');head.append(el('h3',g.Name),el('span',!fresh?'Связь неизвестна':g.Running?'Запуск разрешён':active?'Останавливается':'Остановлена','badge'+(!fresh?' stale':'')));card.append(head,el('small',`${n?.Name||'VDS'} · старт: ${p?.Name||'прокси'} · ${g.Servers.length} серверов${g.Hospital?' · Больница':''}`));
   const summary=el('div',undefined,'summary');[[fresh?online:'—','онлайн'],[fresh?ready:'—','готовы'],[count(g.Sent),'отправок']].forEach(([a,b])=>{const x=el('div');x.append(el('strong',String(a)),el('small',b));summary.append(x)});card.append(summary,el('small',`Текст v${g.Revision} · применён: ${fresh?applied:'—'} / ${active} активных процессов`));
-  const foot=el('footer');foot.append(button('Изменить текст',()=>openGroup(g)),button('Чат',()=>openGameChat(g.Id)),button('Серверы',()=>{detailsGroup=g.Id;renderDetails();$('details').showModal()}),button(g.Running?'Остановить':'Запустить',async()=>{await api('group-run',{Id:g.Id,Running:!g.Running});await refresh()},g.Running?'':'primary'));card.append(foot);$('groups').append(card);
+  const foot=el('footer');foot.append(button('Изменить текст',()=>openGroup(g)),button('Чат',()=>openGameChat(g.Id)),button('Серверы',()=>{detailsGroup=g.Id;renderDetails();$('details').showModal()}),button(g.Running?'Остановить':'Запустить',async()=>{await api('group-run',{Id:g.Id,Running:!g.Running});await refresh()},g.Running?'':'primary'));if(settings?.GroupProxyEditSupported)foot.append(button('Прокси группы',()=>openGroupProxy(g)));card.append(foot);$('groups').append(card);
  }if(!data.Groups.length)$('groups').append(el('div','Добавь прокси и создай группу на подключённом VDS.','empty'));
  $('proxies').replaceChildren(table(['Прокси','SOCKS5','Лимит для всех VDS','В очереди',''],data.Proxies.map(p=>[p.Name,`${p.Host}:${p.Port}`,`${p.Used} / ${p.Limit} · 60 с + резерв 5 с`,String(p.Waiting),button('Настроить',()=>openProxy(p))])));if(detailsGroup)renderDetails();renderProxyBlocks();
 }
@@ -69,11 +69,35 @@ function renderDetails(){const g=data.Groups.find(g=>g.Id===detailsGroup);if(!g)
 function input(label,value='',type='text'){const l=el('label',label),i=el('input');i.type=type;i.value=value;l.append(i);return [l,i]}
 function select(label,values,current){const l=el('label',label),s=el('select');for(const [id,name]of values){const o=el('option',name);o.value=id;s.append(o)}if(current)s.value=current;l.append(s);return [l,s]}
 function check(label,value){const l=el('label',undefined,'inline-check'),i=el('input');i.type='checkbox';i.checked=!!value;l.append(i,document.createTextNode(label));return [l,i]}
-function edit(title,content,save){$('editor-title').textContent=title;$('editor-body').replaceChildren(...content);$('form-error').textContent='';editorSave=save;$('editor').showModal()}
+let editorRequest=0;
+function edit(title,content,save,saveText='Сохранить'){editorRequest++;$('save-editor').textContent=saveText;$('editor-title').textContent=title;$('editor-body').replaceChildren(...content);$('form-error').textContent='';editorSave=save;$('editor').showModal()}
 function openGroup(g){if(!data.Nodes.length||!data.Proxies.length){notice('Сначала добавь VDS и прокси.');return}const [nl,name]=input('Название',g?.Name||'Группа '+(data.Groups.length+1));const [vl,vds]=select('VDS',data.Nodes.filter(n=>n.Enabled).map(n=>[n.Id,n.Name]),g?.NodeId);const [pl,proxy]=select('Начальный прокси',data.Proxies.map(p=>[p.Id,p.Name+' · '+p.Host+':'+p.Port]),g?.ProxyId);const [hl,hospital]=check('Режим больницы',g?.Hospital),[sl,shuffle]=check('Перемешивать строки',g?.Shuffle);const tl=el('label','Сообщения и команды — по одной на строке'),text=el('textarea');text.value=g?.Commands||'';tl.append(text);const hint=el('small','Новый текст применяется без перезахода, в очередной момент отправки. Паузы 2 → 30 с → 3 → 60 с сохраняются. Пустые строки пропускаются.');const list=el('div',undefined,'checks');for(const key of data.ServerKeys){const [label,c]=check(key.toUpperCase(),!g||g.Servers.includes(key));c.dataset.server=key;list.append(label);if(g)c.disabled=true}if(g){vds.disabled=proxy.disabled=hospital.disabled=shuffle.disabled=true}
  edit(g?'Текст группы':'Новая группа',[nl,vl,pl,el('small','Выбранный прокси используется первым. При IP-лимите выбирается следующий доступный для этого сервера во всех группах и VDS. Общий лимит: до 3 новых входов за 60 с, плюс 5 с на доставку разрешения.'),hl,sl,tl,hint,el('p','Игровые серверы'),list],async()=>{const servers=[...list.querySelectorAll('input:checked')].map(i=>i.dataset.server);await api('group-save',{Id:g?.Id,Name:name.value,NodeId:vds.value,ProxyId:proxy.value,Commands:text.value,Servers:servers,Hospital:hospital.checked,Shuffle:shuffle.checked});notice('Настройки сохранены. Применение текста видно в карточке группы.');});
 }
-function openProxy(p){const [nl,name]=input('Название',p?.Name||'Прокси '+(data.Proxies.length+1)),[al,address]=input('host:port:login:password','','text'),[ll,limit]=select('Общий лимит входов',[[2,'2 за 60 секунд'],[3,'3 за 60 секунд'],[1,'1 за 60 секунд']],p?.Limit||3),[kl,key]=input('Группа выходного IP — необязательно',p?.BudgetKey||'');edit(p?'Настройки прокси':'Общий SOCKS5-прокси',[nl,al,ll,kl,el('small','Один добавленный прокси можно выбрать на всех VDS. Если разные адреса прокси выходят через один IP, укажи для них одинаковую группу IP. Менять можно только свободный прокси. Учитываются активные и резервные маршруты, подтверждение агентов и текущее окно входов.')],()=>api('proxy-save',{Id:p?.Id,Name:name.value,ProxyText:address.value,Limit:Number(limit.value),BudgetKey:key.value}));}
+async function openProxy(p){
+ const request=++editorRequest,openingToken=token;
+ let saved={ProxyText:'',BudgetKey:p?.BudgetKey||''};
+ if(p&&settings?.ProxyEditorSupported)saved=await api('proxy-editor?id='+encodeURIComponent(p.Id));
+ if(request!==editorRequest||token!==openingToken)return;
+ const [nl,name]=input('Название',p?.Name||'Прокси '+(data.Proxies.length+1));
+ const [al,address]=input('host:port:login:password',saved.ProxyText,'text');address.autocomplete='off';address.spellcheck=false;
+ const [ll,limit]=select('Общий лимит входов',[[2,'2 за 60 секунд'],[3,'3 за 60 секунд'],[1,'1 за 60 секунд']],p?.Limit||3);
+ const [kl,key]=input('Группа выходного IP — необязательно',saved.BudgetKey||'');
+ const replacing=!!p&&!!settings?.ProxyEditorSupported;
+ const hint=el('small',replacing?'Введи новые данные и нажми «Заменить». При изменении подключения будут очищены сохранённые ограничения старого прокси и его группы IP. Если группа IP общая для нескольких прокси, её ограничения общие. Менять можно после подтверждённой остановки использующих его групп.':'Один прокси можно выбрать на нескольких VDS. Для разных адресов с одним выходным IP укажи одинаковую группу IP.');
+ if(p&&!replacing)hint.textContent+=' Полная строка и замена с очисткой появятся после обновления бэкенда до 3.15.10.';
+ edit(p?'Настройки прокси':'Общий SOCKS5-прокси',[nl,al,ll,kl,hint],async()=>{
+  const r=await api(replacing?'proxy-replace':'proxy-save',{Id:p?.Id,Name:name.value,ProxyText:address.value,Limit:Number(limit.value),BudgetKey:key.value});
+  notice(r.Replaced?'Прокси заменён. Сброшено записей ограничений: '+r.ClearedRestrictions:'Настройки прокси сохранены.');
+ },replacing?'Заменить':'Сохранить');
+}
+function openGroupProxy(g){
+ if(g.Running)throw Error('Сначала останови эту группу и дождись подтверждения агента.');
+ const [label,proxy]=select('Прокси для всей группы',data.Proxies.map(p=>[p.Id,p.Name+' · '+p.Host+':'+p.Port]),g.ProxyId);
+ edit('Прокси · '+g.Name,[label,el('small','Меняется начальный прокси для всех выбранных серверов этой группы. Аккаунты и текст группы сохраняются. Следующий запуск начнётся с первого выбранного сервера по порядку.')],async()=>{
+  await api('group-proxy',{Id:g.Id,ProxyId:proxy.value});notice('Прокси группы сохранён. Можно запускать группу.');
+ },'Заменить прокси группы');
+}
 function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('login-form').onsubmit=async e=>{e.preventDefault();await openSession($('admin-key').value.trim())};
 $('logout').onclick=signOut;
