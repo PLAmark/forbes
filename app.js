@@ -100,20 +100,27 @@ function openGroupProxy(g){
 }
 function openDeleteGroup(g){
  const current=data?.Groups.find(x=>x.Id===g.Id);if(!current)throw Error('Группа уже удалена. Обнови страницу.');
- const node=data.Nodes.find(n=>n.Id===current.NodeId);
- if(current.Running)throw Error('Сначала останови эту группу и дождись подтверждения агента.');
- if(stale||!current.Fresh||!node?.Fresh)throw Error('Дождись связи агента и подтверждения остановки этой группы.');
- if((current.Bots||[]).some(b=>b.Active))throw Error('Группа ещё останавливается. Дождись подтверждения агента.');
- edit('Удалить группу «'+current.Name+'»?',[
-  el('p','Группа исчезнет из панели. Сохранённые аккаунты останутся на VDS, накопленная статистика сохранится. Созданная позже новая группа будет отдельной.'),
-  el('p','Другие группы продолжат работу. Удаление этой группы нельзя отменить в панели.')
- ],async()=>{
-  await api('group-delete',{Id:current.Id});
+ if(stale)throw Error('Сначала восстанови связь с панелью и обнови страницу.');
+ const node=data.Nodes.find(n=>n.Id===current.NodeId),offline=!current.Fresh||!node?.Fresh;
+ if(offline&&!settings?.OfflineGroupDeleteSupported)throw Error('Для удаления без связи с VDS обнови бэкенд до 3.15.12.');
+ if(!offline&&current.Running)throw Error('Сначала останови эту группу и дождись подтверждения агента.');
+ if(!offline&&(current.Bots||[]).some(b=>b.Active))throw Error('Группа ещё останавливается. Дождись подтверждения агента.');
+ const content=[el('p','Группа исчезнет из панели. Сохранённые аккаунты останутся на VDS, накопленная статистика сохранится. Созданная позже новая группа будет отдельной.')];
+ let confirmed=null;
+ if(offline){
+  content.push(el('p','Нет связи с VDS «'+(node?.Name||'VDS')+'». Панель не может подтвердить остановку процессов сейчас. Если агент вернётся в сеть, удалённая группа будет остановлена.'));
+  const [label,box]=check('Подтверждаю удаление без ответа VDS',false);confirmed=box;content.push(label);
+ }
+ content.push(el('p','Другие группы продолжат работу. Удаление этой группы нельзя отменить в панели.'));
+ edit((offline?'Удалить без связи: «':'Удалить группу «')+current.Name+'»?',content,async()=>{
+  if(offline&&!confirmed.checked)throw Error('Подтверди удаление без ответа VDS.');
+  const mutation={Id:current.Id};if(offline)mutation.OfflineDelete=true;
+  await api('group-delete',mutation);
   if(detailsGroup===current.Id){$('details').close();detailsGroup=null;}
   if($('game-chat').open&&$('chat-group').value===current.Id)$('game-chat').close();
   if(typeof diagnosticGroup!=='undefined'&&diagnosticGroup===current.Id)$('diagnostics').close();
-  notice('Группа удалена. Аккаунты на VDS и статистика сохранены.');
- },'Удалить группу');
+  notice(offline?'Группа удалена без ответа VDS. При возвращении агента она будет остановлена.':'Группа удалена. Аккаунты на VDS и статистика сохранены.');
+ },offline?'Удалить без связи':'Удалить группу');
 }
 function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('login-form').onsubmit=async e=>{e.preventDefault();await openSession($('admin-key').value.trim())};
